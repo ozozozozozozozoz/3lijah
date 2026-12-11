@@ -23,7 +23,7 @@
       <div class="l3-warp"><h1>YOU HAV3 3NT3R3D<br>TH3 3LIJAHV3RS3</h1><p>wh3th3r you lik3 it or not. may as w3ll stay.</p></div>
       <h1 class="l3-calm">TH3<br>3LIJAHV3RS3</h1>
       <p>n3w music b3for3 anyon3 3ls3, show dat3s and l3tt3rs from th3 four of us. no spam. w3 lov3 you.</p>
-      <input type="email" name="email" placeholder="your 3mail" autocomplete="email" required aria-label="Email address">
+      <input type="email" name="email_address" placeholder="your 3mail" autocomplete="email" required aria-label="Email address">
       <input class="l3-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label><input type="checkbox" name="consent" required>
         <span>y3s, 3mail m3 3lijah n3ws, music and show info. i can unsubscrib3 any tim3 with on3 click.</span></label>
@@ -44,15 +44,17 @@
 </div>
 <script>
 // Sign-up: the button wakes up once there's an email and a tick. Where it sends is set when the email tool is chosen.
-const SIGNUP_URL = '';   // e.g. the email tool's form endpoint
+const SIGNUP_URL = 'https://app.kit.com/forms/10317936/subscriptions';   // Kit form "3lijahv3rs3 (website)": double opt-in on
 const f = document.getElementById('l3-form'), b = f.querySelector('button');
-const ok = () => b.disabled = !(f.email.validity.valid && f.email.value && f.consent.checked);
+const ok = () => b.disabled = !(f.email_address.validity.valid && f.email_address.value && f.consent.checked);
 f.addEventListener('input', ok); f.addEventListener('change', ok);
 f.addEventListener('submit', async e => {
   e.preventDefault(); if (b.disabled || f.website.value) return;
   if (!SIGNUP_URL) { b.textContent = 'op3ning soon'; b.disabled = true; return; }
   b.disabled = true; b.textContent = '...';
-  try { const r = await fetch(SIGNUP_URL, { method: 'POST', body: new FormData(f) }); if (!r.ok) throw 0; f.classList.add('done'); }
+  try { const d = new FormData(); d.append('email_address', f.email_address.value.trim());
+    const r = await fetch(SIGNUP_URL, { method: 'POST', body: d, headers: { Accept: 'application/json' } });
+    const j = await r.json(); if (j.status !== 'success') throw 0; f.classList.add('done'); }
   catch { b.textContent = 'try again'; b.disabled = false; }
 });
 </script>

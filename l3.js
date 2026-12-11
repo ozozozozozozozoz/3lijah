@@ -239,28 +239,22 @@ if (SHEET) mat.onBeforeCompile = sh => {
 const mesh = new THREE.Mesh(geo, mat);
 spinner.add(mesh);
 
-// ---- halo: a ring of light that wraps the 3 when it spins fast, streaking with the spin ----
-const haloMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  uniforms: { uAmt: { value: 0 }, uSpin: { value: 0 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec2 vUv; uniform float uAmt; uniform float uSpin;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){
-      float r = abs(vUv.y - 0.5) * 2.0;                       // 0 at the ring's centre line
-      float core = exp(-r * r * 18.0);
-      float a = vUv.x * 6.2831853;
-      float streak = 0.55 + 0.45 * sin(a * 3.0 - uSpin) * sin(a * 7.0 + uSpin * 0.6);
-      float v = core * mix(1.0, streak, 0.6) * uAmt;
-      v += (hash(gl_FragCoord.xy) - 0.5) / 255.0;            // dither so it never bands
-      gl_FragColor = vec4(vec3(1.0, 0.97, 0.9) * max(v, 0.0), 1.0); }`
-});
+// ---- halo: JOIN TH3 3LIJAHV3RS3 written round the 3; it comes in when it spins fast, like the light halo did ----
 const H_IN = 2.15, H_OUT = 2.75;
-const halo = new THREE.Mesh(new THREE.RingGeometry(H_IN, H_OUT, 200, 1), haloMat);
-// RingGeometry uvs are planar; rebuild them as (angle, radius) so the shader can streak around it
-{ const p = halo.geometry.attributes.position, uv = halo.geometry.attributes.uv;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i);
-    uv.setXY(i, (Math.atan2(y, x) / (Math.PI * 2) + 1) % 1, (Math.hypot(x, y) - H_IN) / (H_OUT - H_IN)); } }
+function ringText(text, size = 1024) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  const R = size / 2 * ((H_IN + H_OUT) / 2) / (H_OUT * 1.08), fs = size * 0.046;
+  g.translate(size / 2, size / 2); g.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const chars = [...text], w = chars.map(ch => g.measureText(ch).width + fs * 0.32), total = w.reduce((a, b) => a + b, 0);
+  const sc = (2 * Math.PI * R) / total;                                  // spread the repeats to close the circle exactly
+  const draw = (col, blur) => { g.save(); g.filter = blur ? `blur(${blur}px)` : 'none'; g.fillStyle = col; let a = -Math.PI / 2;
+    chars.forEach((ch, k) => { const da = w[k] * sc / R; g.save(); g.rotate(a + da / 2); g.translate(0, -R); g.fillText(ch, 0, 0); g.restore(); a += da; }); g.restore(); };
+  draw('rgba(255,244,228,.55)', 7); draw('#f4f2ee', 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const haloMat = new THREE.MeshBasicMaterial({ map: ringText('JOIN TH3 3LIJAHV3RS3 \u00b7 '.repeat(3)), transparent: true, depthWrite: false, opacity: 0 });
+haloMat.uniforms = { uAmt: { value: 0 }, uSpin: { value: 0 } };          // kept so the loop below can stay as it was
+const halo = new THREE.Mesh(new THREE.PlaneGeometry(H_OUT * 2.16, H_OUT * 2.16), haloMat);
 halo.visible = false;
 scene.add(halo);                                 // faces you: an O drawn round the 3, never through it
 
@@ -465,6 +459,8 @@ renderer.setAnimationLoop(() => {
   halo.visible = haloAmt > 0.005;
   haloMat.uniforms.uAmt.value = haloAmt * 0.9;
   haloMat.uniforms.uSpin.value = angle;
+  haloMat.opacity = Math.min(1, haloAmt * 1.1);
+  halo.rotation.z = -angle * 0.12;                                  // the words turn with the spin, slow enough to read
   halo.scale.setScalar(0.94 + haloAmt * 0.06 + Math.sin(t * 3) * 0.008 * haloAmt);
   halo.position.set(pivot.position.x + pull.x, pivot.position.y + pull.y, -0.2);
 
