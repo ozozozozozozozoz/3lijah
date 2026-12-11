@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3LIJAH</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0b; }
+  /* Background photo: set --bg, e.g. url(bg.jpg) */
+  #l3-stage {
+    --bg: none;
+    position: fixed; inset: 0; background: #0b0b0b var(--bg) center / cover no-repeat;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  #l3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #l3-stage canvas.grabbing { cursor: grabbing; }
+  #l3-links {
+    position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom));
+    display: flex; justify-content: center; gap: clamp(22px, 6vw, 64px);
+    z-index: 2;
+  }
+  /* Chrome type: a sheen that sweeps as the 3 turns (--p); glows with the halo (--g) */
+  #l3-links a {
+    --p: 50; --g: 0;
+    text-decoration: none; text-transform: uppercase;
+    font-size: 14px; letter-spacing: 0.28em; font-weight: 700;
+    color: transparent;
+    background: linear-gradient(105deg,
+      #4d4d4d 0%,
+      #9c9c9c calc(var(--p) * 1% - 28%),
+      #ffffff calc(var(--p) * 1%),
+      #8e8e8e calc(var(--p) * 1% + 22%),
+      #3f3f3f 100%);
+    -webkit-background-clip: text; background-clip: text;
+    filter: brightness(calc(1 + var(--g) * 0.8))
+            drop-shadow(0 0 calc(var(--g) * 8px) rgba(255, 248, 236, calc(var(--g) * 0.7)));
+  }
+  #l3-links a:hover { --g: 0.6; }
+</style>
+</head>
+<body>
+<div id="l3-stage">
+  <nav id="l3-links">
+    <a href="https://www.instagram.com/3lijah3lijah3lijah/" target="_blank" rel="noopener">Instagram</a>
+    <a id="l3-stream" href="https://drop.cobrand.com/d/3lijah/STEALOURMUSIC" target="_blank" rel="noopener">Str3aming</a>
+    <a href="mailto:Sean@prolifica.com">Contact</a>
+  </nav>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js",
+               "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const stage = document.getElementById('l3-stage');
+const links = [...document.querySelectorAll('#l3-links a')];
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setClearColor(0x0b0b0b, 1);            // opaque, so the halo's glow adds onto the dark cleanly
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+camera.position.set(0, 0, 9);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 4, 5); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 0.8); rim.position.set(-4, 2, -3); scene.add(rim);
+
+// Groups: pivot = tilt/lift (the spinning top), bounce = grab/pull reactions, spinner = spin
+const pivot = new THREE.Group(); scene.add(pivot);
+const bounce = new THREE.Group(); pivot.add(bounce);
+const spinner = new THREE.Group(); bounce.add(spinner);
+
+// ---- crinkled tin foil: a tiling normal map of flat facets and creases (two scales of crumple) ----
+function foilNormalMap(size = 1024) {
+  const nx = new Float32Array(size * size), ny = new Float32Array(size * size);
+  function layer(grid, tilt, crease) {
+    const cell = size / grid, seeds = [];
+    for (let gy = 0; gy < grid; gy++) for (let gx = 0; gx < grid; gx++) {
+      const a = Math.random() * Math.PI * 2, r = tilt * (0.3 + Math.random() * 0.7);
+      seeds.push({ x: (gx + Math.random()) * cell, y: (gy + Math.random()) * cell, tx: Math.cos(a) * r, ty: Math.sin(a) * r });
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+      let d1 = 1e9, d2 = 1e9, best = null, second = null;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const cx = (gx + ox + grid) % grid, cy = (gy + oy + grid) % grid, s = seeds[cy * grid + cx];
+        const sx = s.x + (gx + ox - cx) * cell, sy = s.y + (gy + oy - cy) * cell;     // wrap so it tiles
+        const d = (x - sx) ** 2 + (y - sy) ** 2;
+        if (d < d1) { d2 = d1; second = best; d1 = d; best = s; } else if (d < d2) { d2 = d; second = s; }
+      }
+      const edge = Math.sqrt(d2) - Math.sqrt(d1);                 // distance to the fold between facets
+      const k = Math.exp(-edge / (cell * 0.05)) * crease;           // sharp crease where facets meet
+      const i = y * size + x;
+      nx[i] += best.tx + (second.tx - best.tx) * k * 0.5 + (Math.random() - 0.5) * 0.02;
+      ny[i] += best.ty + (second.ty - best.ty) * k * 0.5 + (Math.random() - 0.5) * 0.02;
+    }
+  }
+  layer(7, 0.17, 1.0);      // big folds
+  layer(22, 0.09, 0.9);     // crinkle
+  layer(60, 0.04, 0.6);     // fine grain
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), img = g.createImageData(size, size), d = img.data;
+  for (let i = 0; i < size * size; i++) {
+    let x = nx[i], y = ny[i], z = 1; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
+    d[i*4] = (x * 0.5 + 0.5) * 255; d[i*4+1] = (y * 0.5 + 0.5) * 255; d[i*4+2] = (z * 0.5 + 0.5) * 255; d[i*4+3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); t.anisotropy = 8;
+  return t;
+}
+const mat = new THREE.MeshPhysicalMaterial({
+  color: 0xe8e4dc, metalness: 1, roughness: 0.2,
+  normalMap: foilNormalMap(), normalScale: new THREE.Vector2(0.55, 0.55),
+  side: THREE.DoubleSide
+});
+
+// The 3: traced from the band's reference (three bars, straight spine, rounded outer corners).
+function make3Shape() {
+  const L = 138, R = 597, T = 128, B = 478, SPINE = 445;
+  const bars = [[128, 215], [262, 345], [393, 478]];
+  const rOut = 58, rEnd = 12;
+  const s = 2.4 / (B - T), cx = (L + R) / 2, cy = (T + B) / 2;
+  const X = x => (x - cx) * s, Y = y => -(y - cy) * s;
+  const sh = new THREE.Shape();
+  const mv = (x, y) => sh.moveTo(X(x), Y(y)), ln = (x, y) => sh.lineTo(X(x), Y(y));
+  const cr = (qx, qy, x, y) => sh.quadraticCurveTo(X(qx), Y(qy), X(x), Y(y));
+  mv(L + rEnd, T);
+  ln(R - rOut, T); cr(R, T, R, T + rOut);
+  ln(R, B - rOut); cr(R, B, R - rOut, B);
+  ln(L + rEnd, B); cr(L, B, L, B - rEnd);
+  ln(L, bars[2][0] + rEnd); cr(L, bars[2][0], L + rEnd, bars[2][0]);
+  ln(SPINE, bars[2][0]); ln(SPINE, bars[1][1]);
+  ln(L + rEnd, bars[1][1]); cr(L, bars[1][1], L, bars[1][1] - rEnd);
+  ln(L, bars[1][0] + rEnd); cr(L, bars[1][0], L + rEnd, bars[1][0]);
+  ln(SPINE, bars[1][0]); ln(SPINE, bars[0][1]);
+  ln(L + rEnd, bars[0][1]); cr(L, bars[0][1], L, bars[0][1] - rEnd);
+  ln(L, T + rEnd); cr(L, T, L + rEnd, T);
+  return sh;
+}
+// Ratty, scissor-cut edge: walk the outline and nudge it in and out with noise
+function hash1(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash1(i) * (1 - u) + hash1(i + 1) * u; }
+function rattyShape(shape, n = 900) {
+  const pts = shape.getSpacedPoints(n); pts.pop();
+  let arc = 0; const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length];
+    if (i) arc += p.distanceTo(pts[i - 1]);
+    let tx = b.x - a.x, ty = b.y - a.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const off = (vnoise(arc * 22) - 0.5) * 0.018 + (vnoise(arc * 75 + 17) - 0.5) * 0.007;
+    out.push(new THREE.Vector2(p.x + ty * off, p.y - tx * off));
+  }
+  return new THREE.Shape(out);
+}
+// A cut-out sheet: thin, so the edge is a sliver of foil rather than a rendered wall
+let geo = new THREE.ExtrudeGeometry(rattyShape(make3Shape()), { depth: 0.09, bevelEnabled: false });
+geo.center();
+geo = toCreasedNormals(geo, Math.PI / 3.2);
+const mesh = new THREE.Mesh(geo, mat);
+spinner.add(mesh);
+
+// ---- halo: a ring of light that wraps the 3 when it spins fast, streaking with the spin ----
+const haloMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uAmt: { value: 0 }, uSpin: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `varying vec2 vUv; uniform float uAmt; uniform float uSpin;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      float r = abs(vUv.y - 0.5) * 2.0;                       // 0 at the ring's centre line
+      float core = exp(-r * r * 18.0);
+      float a = vUv.x * 6.2831853;
+      float streak = 0.55 + 0.45 * sin(a * 3.0 - uSpin) * sin(a * 7.0 + uSpin * 0.6);
+      float v = core * mix(1.0, streak, 0.6) * uAmt;
+      v += (hash(gl_FragCoord.xy) - 0.5) / 255.0;            // dither so it never bands
+      gl_FragColor = vec4(vec3(1.0, 0.97, 0.9) * max(v, 0.0), 1.0); }`
+});
+const halo = new THREE.Mesh(new THREE.RingGeometry(1.55, 2.25, 160, 1), haloMat);
+// RingGeometry uvs are planar; rebuild them as (angle, radius) so the shader can streak around it
+{ const p = halo.geometry.attributes.position, uv = halo.geometry.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i);
+    uv.setXY(i, (Math.atan2(y, x) / (Math.PI * 2) + 1) % 1, (Math.hypot(x, y) - 1.55) / 0.7); } }
+halo.rotation.x = -Math.PI / 2 + 0.32;          // lies round the 3's middle, tipped toward you
+halo.visible = false;
+pivot.add(halo);
+
+// ---- physics ----
+const IDLE = 0.6, FRICTION = 0.6, MAX = 26;
+const SCROLL_GAIN = 0.0055, DRAG_GAIN = 0.7;
+let omega = IDLE, angle = 0, lift = 0, liftVel = 0, wobble = 0, precess = 0;
+let rock = 0, rockVel = 0, tilt = 0, tiltVel = 0, squash = 0, squashVel = 0;
+const pull = new THREE.Vector2(), pullVel = new THREE.Vector2(), pullTarget = new THREE.Vector2();
+let haloAmt = 0;
+
+function kick(amount) {
+  omega = THREE.MathUtils.clamp(omega + amount, -MAX, MAX);
+  liftVel += Math.min(Math.abs(amount), 8) * 0.06;
+}
+addEventListener('wheel', e => { e.preventDefault(); kick(-(e.deltaY + e.deltaX) * SCROLL_GAIN); }, { passive: false });
+
+// Grab and pull: the 3 is dragged toward your hand, leans into the pull, stretches,
+// and springs back with a wobble when you let go. A quick tap brakes it.
+const gl = renderer.domElement;
+let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0, lastT = 0, moved = 0;
+gl.addEventListener('pointerdown', e => {
+  dragging = true; moved = 0; downX = lastX = e.clientX; downY = lastY = e.clientY; lastT = performance.now();
+  gl.setPointerCapture(e.pointerId); gl.classList.add('grabbing');
+  squashVel -= 2.5;                                             // it gives a little under your hand
+});
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const now = performance.now(), dt = Math.max(16, now - lastT);
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  const vx = dx / dt, vy = dy / dt;                             // px per ms
+  moved += Math.abs(dx) + Math.abs(dy);
+  kick(vx * DRAG_GAIN);                                         // sideways flicks spin it
+  rockVel += -vx * 2.2;                                         // leans into the pull
+  tiltVel += vy * 1.6;                                          // pitches with up/down drags
+  squashVel += Math.min(Math.hypot(vx, vy), 3) * 0.5;           // stretches when yanked fast
+  const unit = 2.4 / stage.clientHeight * 1.6;                  // screen px -> scene units (roughly)
+  pullTarget.set(THREE.MathUtils.clamp((e.clientX - downX) * unit * 0.35, -0.9, 0.9),
+                 THREE.MathUtils.clamp(-(e.clientY - downY) * unit * 0.35, -0.7, 0.7));
+  lastX = e.clientX; lastY = e.clientY; lastT = now;
+});
+function release() {
+  if (!dragging) return;
+  if (moved < 8) {                                              // a tap = a hand on the top: brake
+    const sp = Math.abs(omega);
+    omega = Math.sign(omega || 1) * Math.max(IDLE, sp * 0.3);
+    rockVel += (Math.random() < .5 ? -1 : 1) * (4 + Math.min(sp, 20) * 0.3);
+    squashVel -= 3;
+  }
+  pullTarget.set(0, 0);
+  dragging = false; gl.classList.remove('grabbing');
+}
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+addEventListener('keydown', e => { if (['ArrowDown','ArrowRight',' '].includes(e.key)) kick(3); if (['ArrowUp','ArrowLeft'].includes(e.key)) kick(-3); });
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.position.z = w < h ? 9 * Math.min(1.6, h / w * 0.75) : 9;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+  const target = Math.sign(omega || 1) * IDLE;
+  omega += (target - omega) * (1 - Math.exp(-FRICTION * dt));
+  angle += omega * dt;
+  spinner.rotation.y = angle;
+  const speed = Math.abs(omega);
+
+  // halo fades in as it gets going, keeps turning with it
+  const haloTarget = THREE.MathUtils.smoothstep(speed, 5, 16);
+  haloAmt += (haloTarget - haloAmt) * (1 - Math.exp(-(haloTarget > haloAmt ? 4 : 2) * dt));
+  halo.visible = haloAmt > 0.005;
+  haloMat.uniforms.uAmt.value = haloAmt * 0.9;
+  haloMat.uniforms.uSpin.value = angle;
+  halo.scale.setScalar(1 + haloAmt * 0.06 + Math.sin(t * 3) * 0.01 * haloAmt);
+
+  // weight: speed lifts it and makes it lean/precess like a top
+  const extra = Math.min(speed - IDLE, 16) / 16;
+  wobble += (extra * 0.18 - wobble) * (1 - Math.exp(-3 * dt));
+  precess += dt * (1.5 + speed * 0.15);
+  pivot.rotation.z = Math.sin(precess) * wobble;
+  pivot.rotation.x = Math.cos(precess) * wobble * 0.6;
+  liftVel += (-lift * 14 - liftVel * 4.2) * dt; lift += liftVel * dt;
+  pivot.position.y = 0.25 + Math.sin(t * 1.1) * 0.06 + lift;
+
+  // grab/pull springs: follow the hand while held, bounce home when released
+  const pk = dragging ? 60 : 90, pc = dragging ? 12 : 7;
+  pullVel.x += ((pullTarget.x - pull.x) * pk - pullVel.x * pc) * dt;
+  pullVel.y += ((pullTarget.y - pull.y) * pk - pullVel.y * pc) * dt;
+  pull.addScaledVector(pullVel, dt);
+  rockVel += (-rock * 160 - rockVel * 5) * dt; rock += rockVel * dt;
+  tiltVel += (-tilt * 140 - tiltVel * 5) * dt; tilt += tiltVel * dt;
+  squashVel += (-squash * 220 - squashVel * 9) * dt; squash += squashVel * dt;
+  bounce.position.set(pull.x, pull.y, 0);
+  bounce.rotation.z = THREE.MathUtils.clamp(rock * 0.25 - pull.x * 0.25, -0.7, 0.7);
+  bounce.rotation.x = THREE.MathUtils.clamp(tilt * 0.2 - pull.y * 0.3, -0.7, 0.7);
+  bounce.scale.set(1 - squash * 0.05, 1 + squash * 0.08, 1 - squash * 0.05);
+
+  // links: sheen follows the 3's turn, glow follows the halo
+  const sheen = 50 + 55 * Math.sin(angle);
+  links.forEach((a, k) => { a.style.setProperty('--p', (sheen + k * 18).toFixed(1)); a.style.setProperty('--g', (haloAmt * 0.7).toFixed(3)); });
+
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
