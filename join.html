@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join th3 3LIJAHV3RS3</title>
+<link rel="stylesheet" href="l3.css">
+</head>
+<body data-mode="sheet">
+<script>if (new URLSearchParams(location.search).has('in')) document.body.classList.add('warp');</script>
+<div id="l3-stage">
+  <a id="l3-home" href="./" aria-label="3LIJAH home"><svg viewBox="130 120 475 366" aria-hidden="true">
+    <defs>
+      <linearGradient id="l3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f2ec"/><stop offset=".45" stop-color="#8d8b86"/><stop offset=".6" stop-color="#e8e6e0"/><stop offset="1" stop-color="#5e5d5a"/></linearGradient>
+      <filter id="l3f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7" result="n"/>
+        <feDiffuseLighting in="n" surfaceScale="3.2" lighting-color="#fff" result="l"><feDistantLight azimuth="235" elevation="38"/></feDiffuseLighting>
+        <feComposite in="l" in2="SourceGraphic" operator="arithmetic" k1="1.25" k2="0" k3="0" k4="0" result="m"/><feComposite in="m" in2="SourceGraphic" operator="in"/></filter>
+    </defs>
+    <path filter="url(#l3f)" fill="url(#l3g)" d="M150 128L539 128Q597 128 597 186L597 420Q597 478 539 478L150 478Q138 478 138 466L138 405Q138 393 150 393L445 393L445 345L150 345Q138 345 138 333L138 274Q138 262 150 262L445 262L445 215L150 215Q138 215 138 203L138 140Q138 128 150 128Z"/>
+  </svg></a>
+  <form id="l3-form" novalidate>
+    <div class="l3-ask">
+      <div class="l3-warp"><h1>YOU HAV3 3NT3R3D<br>TH3 3LIJAHV3RS3</h1><p>wh3th3r you lik3 it or not. may as w3ll stay.</p></div>
+      <h1 class="l3-calm">TH3<br>3LIJAHV3RS3</h1>
+      <p>n3w music b3for3 anyon3 3ls3, show dat3s and l3tt3rs from th3 four of us. no spam. w3 lov3 you.</p>
+      <input type="email" name="email" placeholder="your 3mail" autocomplete="email" required aria-label="Email address">
+      <input class="l3-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label><input type="checkbox" name="consent" required>
+        <span>y3s, 3mail m3 3lijah n3ws, music and show info. i can unsubscrib3 any tim3 with on3 click.</span></label>
+      <button type="submit" disabled>I'm in</button>
+      <small>your 3mail is only for this, nothing 3ls3. <a href="privacy.html">privacy</a></small>
+    </div>
+    <div class="l3-done">
+      <h1>YOU'R3 IN</h1>
+      <p>ch3ck your inbox and tap th3 link to confirm. if it's not th3r3, look in spam.<br><br>lov3, 3lijah x</p>
+    </div>
+  </form>
+  <nav id="l3-links">
+    <a href="https://fvr.fan/3lijah" target="_blank" rel="noopener">List3n at your own risk</a>
+    <a href="https://www.instagram.com/3lijah3lijah3lijah/" target="_blank" rel="noopener">Social</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+  <div id="l3-vig"></div><div id="l3-grain"></div>
+</div>
+<script>
+// Sign-up: the button wakes up once there's an email and a tick. Where it sends is set when the email tool is chosen.
+const SIGNUP_URL = '';   // e.g. the email tool's form endpoint
+const f = document.getElementById('l3-form'), b = f.querySelector('button');
+const ok = () => b.disabled = !(f.email.validity.valid && f.email.value && f.consent.checked);
+f.addEventListener('input', ok); f.addEventListener('change', ok);
+f.addEventListener('submit', async e => {
+  e.preventDefault(); if (b.disabled || f.website.value) return;
+  if (!SIGNUP_URL) { b.textContent = 'op3ning soon'; b.disabled = true; return; }
+  b.disabled = true; b.textContent = '...';
+  try { const r = await fetch(SIGNUP_URL, { method: 'POST', body: new FormData(f) }); if (!r.ok) throw 0; f.classList.add('done'); }
+  catch { b.textContent = 'try again'; b.disabled = false; }
+});
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js",
+               "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module" src="l3.js"></script>
+</body>
+</html>

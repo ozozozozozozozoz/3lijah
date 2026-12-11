@@ -1,0 +1,82 @@
+
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0b; }
+  /* Background photo: set --bg, e.g. url(bg.jpg) */
+  #l3-stage {
+    --bg: none;
+    position: fixed; inset: 0; background: #0b0b0b var(--bg) center / cover no-repeat;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  #l3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #l3-stage canvas.grabbing { cursor: grabbing; }
+  #l3-links { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom));
+    display: flex; justify-content: center; gap: clamp(22px, 6vw, 64px);
+    z-index: 2;
+  }
+  /* Chrome type: a sheen that sweeps as the 3 turns (--p); glows with the halo (--g) */
+  #l3-links a, #l3-join {
+    --p: 50; --g: 0;
+    text-decoration: none; text-transform: uppercase;
+    font-size: 14px; letter-spacing: 0.28em; font-weight: 700;
+    color: transparent;
+    background: linear-gradient(105deg,
+      #4d4d4d 0%,
+      #9c9c9c calc(var(--p) * 1% - 28%),
+      #ffffff calc(var(--p) * 1%),
+      #8e8e8e calc(var(--p) * 1% + 22%),
+      #3f3f3f 100%);
+    -webkit-background-clip: text; background-clip: text;
+    filter: brightness(calc(1 + var(--g) * 0.8))
+            drop-shadow(0 0 calc(var(--g) * 8px) rgba(255, 248, 236, calc(var(--g) * 0.7)));
+  }
+  #l3-links a:hover, #l3-join:hover { --g: 0.6; }
+  /* the big call between the 3 and the links */
+  #l3-join { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 58px);
+    z-index: 2; white-space: nowrap; font-size: clamp(19px, 5.2vw, 30px); letter-spacing: 0.16em; font-weight: 800;
+    background: linear-gradient(105deg, #b9b9b9 0%, #e2e2e2 calc(var(--p) * 1% - 28%), #ffffff calc(var(--p) * 1%),
+      #dcdcdc calc(var(--p) * 1% + 22%), #a9a9a9 100%);
+    -webkit-background-clip: text; background-clip: text; }
+  @media (max-width: 480px) { #l3-links { gap: 16px; } #l3-links a { font-size: 10.5px; letter-spacing: 0.14em; } #l3-join { letter-spacing: 0.1em; } }
+  #l3-grain, #l3-vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  #l3-vig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
+  #l3-grain { opacity: .07; mix-blend-mode: screen; background-size: 256px 256px; }
+
+  /* ---- join page: ink printed on the foil sheet ---- */
+  /* the form is printed on the sheet: l3.js warps it onto the metal every frame; multiply lets the foil show through the ink */
+  #l3-form { color: #050505; position: absolute; left: 0; top: 0; transform-origin: 0 0; z-index: 2; visibility: hidden;
+    width: 300px; text-align: center; color: #121212; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  #l3-form h1 { margin: 0 0 6px; font-size: clamp(20px, 6vw, 28px); letter-spacing: .12em; line-height: 1.15; font-weight: 800; }
+  #l3-form p { margin: 0 0 18px; font-size: 14.5px; line-height: 1.4; font-weight: 600; }
+  #l3-form input[type=email] { width: 100%; box-sizing: border-box; background: transparent; border: 0; border-bottom: 2px solid #121212;
+    font: 600 16px "Helvetica Neue", Helvetica, Arial, sans-serif; color: #121212; padding: 8px 2px; outline: none; border-radius: 0; }
+  #l3-form input[type=email]::placeholder { color: rgba(18,18,18,.55); }
+  #l3-form label { display: flex; gap: 9px; align-items: flex-start; text-align: left; margin: 14px 0 16px; font-size: 12.5px; line-height: 1.38; font-weight: 600; cursor: pointer; }
+  #l3-form input[type=checkbox] { accent-color: #121212; width: 16px; height: 16px; margin: 0; flex: none; }
+  #l3-form button { font: 800 13px "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .28em; text-transform: uppercase;
+    background: #121212; color: #e9e6df; border: 0; border-radius: 999px; padding: 13px 26px; cursor: pointer; }
+  #l3-form button:disabled { opacity: .72; cursor: default; }
+  #l3-form small { display: block; margin-top: 12px; font-size: 11.5px; font-weight: 600; }
+  #l3-form a { color: inherit; }
+  #l3-form .l3-done { display: none; } #l3-form.done .l3-done { display: block; } #l3-form.done .l3-ask { display: none; }
+  .l3-hp { position: absolute; left: -9999px; }
+  /* orange: you spun your way in */
+  body.warp, body.warp #l3-stage { background: #ff5a1f; }
+  #l3-flash { position: absolute; inset: 0; z-index: 4; background: #ff5a1f; opacity: 0; pointer-events: none; transition: opacity .7s ease-in; }
+  #l3-form .l3-warp { display: none; } body.warp #l3-form .l3-warp { display: block; } body.warp #l3-form .l3-calm { display: none; }
+  body.warp #l3-links a { background: linear-gradient(105deg, #1a0800 0%, #3a1405 calc(var(--p) * 1%), #1a0800 100%);
+    -webkit-background-clip: text; background-clip: text; filter: none; }
+  body.warp #l3-vig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 60%, rgba(60,10,0,.35) 100%); }
+  /* the words live in the metal now; the page copy stays here (invisible) for typing, clicking and screen readers */
+  #l3-form, #l3-form a, #l3-form h1, #l3-form p, #l3-form small, #l3-form label span { color: transparent; }
+  #l3-form input[type=email] { border-bottom-color: transparent; color: #1a1a1a; mix-blend-mode: multiply; }
+  #l3-form input[type=email]::placeholder { color: transparent; }
+  #l3-form input[type=checkbox] { opacity: 0.01; }
+  #l3-form button, #l3-form button:disabled { background: transparent; color: transparent; opacity: 1; }
+  #l3-form button:focus-visible, #l3-form input:focus-visible + span { outline: 2px solid #1a1a1a; outline-offset: 3px; }
+  /* back to the 3 */
+  #l3-home { position: absolute; left: max(18px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); z-index: 5;
+    width: 44px; height: 34px; display: block; transition: transform .25s; }
+  #l3-home:hover { transform: rotate(-8deg) scale(1.08); }
+  #l3-home svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+  #l3-form .l3-copy { margin-top: 18px; }

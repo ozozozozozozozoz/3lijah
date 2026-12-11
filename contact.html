@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3LIJAH: contact</title>
+<link rel="stylesheet" href="l3.css">
+</head>
+<body data-mode="sheet">
+<div id="l3-stage">
+  <a id="l3-home" href="./" aria-label="3LIJAH home"><svg viewBox="130 120 475 366" aria-hidden="true">
+    <defs>
+      <linearGradient id="l3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f2ec"/><stop offset=".45" stop-color="#8d8b86"/><stop offset=".6" stop-color="#e8e6e0"/><stop offset="1" stop-color="#5e5d5a"/></linearGradient>
+      <filter id="l3f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7" result="n"/>
+        <feDiffuseLighting in="n" surfaceScale="3.2" lighting-color="#fff" result="l"><feDistantLight azimuth="235" elevation="38"/></feDiffuseLighting>
+        <feComposite in="l" in2="SourceGraphic" operator="arithmetic" k1="1.25" k2="0" k3="0" k4="0" result="m"/><feComposite in="m" in2="SourceGraphic" operator="in"/></filter>
+    </defs>
+    <path filter="url(#l3f)" fill="url(#l3g)" d="M150 128L539 128Q597 128 597 186L597 420Q597 478 539 478L150 478Q138 478 138 466L138 405Q138 393 150 393L445 393L445 345L150 345Q138 345 138 333L138 274Q138 262 150 262L445 262L445 215L150 215Q138 215 138 203L138 140Q138 128 150 128Z"/>
+  </svg></a>
+  <div id="l3-form">
+    <h1>CONTACT</h1>
+    <p>gigs, pr3ss, sync, s3cr3ts and anything 3ls3. writ3 to:</p>
+    <p><a href="mailto:sean@prolifica.com">sean@prolifica.com</a></p>
+    <button type="button" class="l3-copy">copy 3mail</button>
+  </div>
+  <nav id="l3-links">
+    <a href="https://fvr.fan/3lijah" target="_blank" rel="noopener">List3n at your own risk</a>
+    <a href="https://www.instagram.com/3lijah3lijah3lijah/" target="_blank" rel="noopener">Social</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+  <div id="l3-vig"></div><div id="l3-grain"></div>
+</div>
+<script>
+const btn = document.querySelector('.l3-copy');
+btn.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText('sean@prolifica.com'); btn.textContent = 'copi3d'; }
+  catch { btn.textContent = 'sean@prolifica.com'; }
+  setTimeout(() => btn.textContent = 'copy 3mail', 2200);
+});
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js",
+               "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module" src="l3.js"></script>
+</body>
+</html>
