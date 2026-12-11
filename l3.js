@@ -231,10 +231,12 @@ if (SHEET) mat.onBeforeCompile = sh => {
         return normalize(abs(det) * n - sign(det) * (d.x * R1 + d.y * R2));
       }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      float ink = vDecalZ > 0.0 ? texture2D(tDecal, vDecalUv).g : 0.0;
-      diffuseColor.rgb *= 1.0 - ink * 0.62;`)
+      vec3 dcl = vDecalZ > 0.0 ? texture2D(tDecal, vDecalUv).rgb : vec3(1.0, 0.0, 0.0);
+      float ink = dcl.g, calm = dcl.b;
+      diffuseColor.rgb *= 1.0 - ink * 0.9;`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.85, ink);')
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vDecalZ > 0.0) normal = pressNormal(-vViewPosition, normal, faceDirection);');
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, calm * 0.7));\n if (vDecalZ > 0.0) normal = pressNormal(-vViewPosition, normal, faceDirection);')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.11, 0.105, 0.1) * calm * (1.0 - ink);');
 };
 const mesh = new THREE.Mesh(geo, mat);
 spinner.add(mesh);
@@ -280,18 +282,19 @@ if (joinA && !SHEET) {
   const word = 'JOIN TH3 3LIJAHV3RS3'; let fs = CH2 * 0.34;
   let font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
   { const m = cb.getContext('2d'); m.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-    const tw = m.measureText(word).width + fs * 0.14 * (word.length - 1); fs *= Math.min(1, CW2 * 0.8 / tw); }
+    const tw = m.measureText(word).width + fs * 0.14 * (word.length - 1); fs *= Math.min(1, CW2 * 0.86 / tw); }
   const write = (g, col, blur) => { g.save(); g.filter = blur ? `blur(${blur}px)` : 'none'; g.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`; g.fillStyle = col;
     g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = `${fs * 0.14}px`;
     g.fillText(word, CW2 / 2 + fs * 0.07, CH2 / 2 + fs * 0.04); g.restore(); };
   b.fillStyle = '#bbb'; b.fillRect(0, 0, CW2, CH2);
   b.strokeStyle = '#999'; b.lineWidth = 6; b.filter = 'blur(3px)'; b.strokeRect(22, 22, CW2 - 44, CH2 - 44); b.filter = 'none';   // a stamped rim
   write(b, '#333', 3.5);
-  k.fillStyle = '#fff'; k.fillRect(0, 0, CW2, CH2); write(k, '#1e1d1b', 0.8);
+  k.fillStyle = '#fff'; k.fillRect(0, 0, CW2, CH2); write(k, '#0a0a0a', 0.4);
   const tx = (c, cs) => { const t = new THREE.CanvasTexture(c); if (cs) t.colorSpace = THREE.SRGBColorSpace;
     t.repeat.set(1 / PW, 1 / PH); t.offset.set(0.5, 0.5); t.anisotropy = 8; return t; };
-  const pm = new THREE.MeshPhysicalMaterial({ color: 0xd8d5ce, metalness: 1, roughness: 0.3, map: tx(ci, true), bumpMap: tx(cb), bumpScale: 2.2,
-    roughnessMap: foil.rough, emissive: 0xffe2c4, emissiveIntensity: 0 });
+  const inkT = tx(ci, true);
+  const pm = new THREE.MeshPhysicalMaterial({ color: 0xece8e0, metalness: 1, roughness: 0.34, map: inkT, bumpMap: tx(cb), bumpScale: 2.2,
+    roughnessMap: foil.rough, emissive: 0xfff0e0, emissiveMap: inkT, emissiveIntensity: 0.2 });   // glow only off the metal, never the letters
   plate = new THREE.Mesh(pg, pm); scene.add(plate);
   plate.userData = { y: 0, s: 1, hover: 0, press: 0, pv: 0 };
   joinA.addEventListener('pointerenter', () => plate.userData.hover = 1);
@@ -312,7 +315,14 @@ function placePlate() {                                     // in the 3's own sp
   const pw = 3.2 * s / kpx, ph = 0.66 * s / kpx;           // the invisible link sits exactly over it
   joinA.style.width = pw + 'px'; joinA.style.height = ph + 'px';
   joinA.style.top = (h / 2 - plate.userData.y / kpx - ph / 2) + 'px';
+  if (hint) {                                               // the dare sits just above the halo, shrinking with the 3
+    const hb = h / 2 - (0.62 + H_OUT + 0.15) / kpx;          // px from top to the halo's top edge
+    hint.style.setProperty('--hs', Math.max(0.7, Math.min(1.15, (H_OUT * 0.5) / kpx / 120)).toFixed(3));
+    hint.style.top = Math.max(14, hb - hint.offsetHeight) + 'px'; }
 }
+// ---- the dare: tells you the 3 can be played with, and eggs you on as it gets faster ----
+const hint = document.getElementById('l3-hint'), hintWord = hint && hint.querySelector('b');
+let hintIdle = 0, hintSay = '';
 
 // ---- physics ----
 const IDLE = SHEET ? 0 : 0.6, FRICTION = 0.6, MAX = 26;
@@ -442,7 +452,7 @@ function drawStamp() {
   const tw = document.createTreeWalker(form, NodeFilter.SHOW_TEXT), r = document.createRange();
   for (let node; (node = tw.nextNode());) {
     const el = node.parentElement; if (!visible(el) || el.closest('.l3-hp')) continue;
-    const cs = getComputedStyle(el), up = cs.textTransform === 'uppercase', fade = el.closest('button:disabled') ? 0.55 : 1;
+    const cs = getComputedStyle(el), up = cs.textTransform === 'uppercase', fade = el.closest('button:disabled') ? 0.8 : 1;
     const font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * S}px ${cs.fontFamily}`;
     for (let i = 0; i < node.length; i++) {
       const ch = node.data[i]; if (!ch.trim()) continue;
@@ -457,7 +467,7 @@ function drawStamp() {
   form.querySelectorAll('input[type=email]').forEach(el => { if (!visible(el)) return; const b = el.getBoundingClientRect();
     both((g, col) => { g.fillStyle = col; g.fillRect(X(b.left - F.left), Y(b.bottom - F.top - 2), b.width * S, 2 * S); });
     if (!el.value) { const cs = getComputedStyle(el);
-      for (const [g, col] of [[H2, 'rgba(0,0,0,.5)'], [N2, 'rgba(255,255,255,.45)']]) { g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * S}px ${cs.fontFamily}`;
+      for (const [g, col] of [[H2, 'rgba(0,0,0,.5)'], [N2, 'rgba(255,255,255,.75)']]) { g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * S}px ${cs.fontFamily}`;
         g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(el.placeholder, X(b.left - F.left + 2), Y(b.top - F.top + b.height / 2)); } } });
   form.querySelectorAll('input[type=checkbox]').forEach(el => { if (!visible(el)) return; const b = el.getBoundingClientRect();
     both((g, col) => { g.strokeStyle = col; g.lineWidth = 1.8 * S; g.strokeRect(X(b.left - F.left), Y(b.top - F.top), b.width * S, b.height * S);
@@ -471,7 +481,11 @@ function drawStamp() {
   const soft = document.createElement('canvas'); soft.width = CW; soft.height = CH; const sg = soft.getContext('2d');
   sg.filter = 'blur(2.4px)'; sg.drawImage(h, 0, 0);
   const hd = sg.getImageData(0, 0, CW, CH).data, nd = N2.getImageData(0, 0, CW, CH).data, out = decalCanvas.getContext('2d'), od = out.createImageData(CW, CH);
-  for (let i = 0; i < od.data.length; i += 4) { od.data[i] = hd[i]; od.data[i + 1] = nd[i + 3]; od.data[i + 2] = 0; od.data[i + 3] = 255; }
+  // B = where the words sit, spread wide: the foil is pressed smoother there so the crumple never fights the type
+  const calm = document.createElement('canvas'); calm.width = CW; calm.height = CH; const cg = calm.getContext('2d');
+  cg.filter = 'blur(14px)'; cg.drawImage(n, 0, 0); cg.drawImage(n, 0, 0); cg.drawImage(n, 0, 0);
+  const cd = cg.getImageData(0, 0, CW, CH).data;
+  for (let i = 0; i < od.data.length; i += 4) { od.data[i] = hd[i]; od.data[i + 1] = nd[i + 3]; od.data[i + 2] = Math.min(255, cd[i + 3] * 2.6); od.data[i + 3] = 255; }
   out.putImageData(od, 0, 0); decalTex.needsUpdate = true;
 }
 if (form) { const redo = () => requestAnimationFrame(drawStamp);
@@ -552,11 +566,17 @@ renderer.setAnimationLoop(() => {
     plate.rotation.y = Math.sin(t * 0.29 + 1.1) * 0.16 + THREE.MathUtils.clamp(omega * 0.012, -0.35, 0.35);
     plate.rotation.z = Math.sin(t * 0.33 + 0.4) * 0.02;
     plate.scale.setScalar(u.s * (1 + u.hover * 0.04));
-    plate.material.emissiveIntensity = haloAmt * 0.22 + u.hover * 0.05; }
+    plate.material.emissiveIntensity = 0.2 + haloAmt * 0.22 + u.hover * 0.06; }
   // links: sheen follows the 3's turn, glow follows the halo
   const sheen = 50 + 55 * Math.sin(angle);
   links.forEach((a, k) => { a.style.setProperty('--p', (sheen + k * 18).toFixed(1)); a.style.setProperty('--g', (haloAmt * 0.7).toFixed(3)); });
 
+  if (hint) {
+    const say = warpT > 0.25 ? 'H3R3 IT COM3S' : speed > 14 ? "DON'T STOP" : speed > 4.5 ? 'FAST3R' : 'SPIN M3';
+    if (say !== hintSay) { hintSay = say; hintWord.textContent = say; hint.classList.toggle('going', say !== 'SPIN M3'); }
+    hint.style.setProperty('--p', (sheen + 30).toFixed(1));
+    hint.style.setProperty('--sp', Math.min(1, speed / 19).toFixed(3));
+  }
   if (!SHEET && flash && JOIN_OPEN && !warping) {
     warpT = speed > 19 ? warpT + dt : Math.max(0, warpT - dt * 2);
     if (warpT > 1.1) { warping = true; flash.style.opacity = 1; setTimeout(() => location.href = 'join.html?in', 750); }

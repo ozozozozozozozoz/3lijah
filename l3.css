@@ -37,6 +37,25 @@
     z-index: 2; display: flex; align-items: center; justify-content: center; text-decoration: none; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
   #l3-join span { font-size: 1px; color: transparent; background: none; overflow: hidden; }
   #l3-join:focus-visible { outline: 2px solid #eee; outline-offset: 4px; }
+  /* the dare above the 3: chrome type like the links; the arrow spins faster as the 3 does */
+  #l3-hint { --p: 50; --sp: 0; --hs: 1; position: absolute; left: 50%; top: 12%; z-index: 2; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; transform: translateX(-50%) scale(var(--hs)); transform-origin: 50% 100%;
+    opacity: 0; animation: l3hintIn 1.2s ease 1.4s forwards; }
+  #l3-hint > div { display: flex; flex-direction: column; align-items: center; gap: 7px; animation: l3bob 4.2s ease-in-out infinite; }
+  #l3-hint b, #l3-hint small { text-transform: uppercase; color: transparent; -webkit-background-clip: text; background-clip: text; white-space: nowrap;
+    background-image: linear-gradient(105deg, #6a6a6a 0%, #b4b4b4 calc(var(--p) * 1% - 26%), #fff calc(var(--p) * 1%), #a8a8a8 calc(var(--p) * 1% + 22%), #5a5a5a 100%); }
+  #l3-hint span { display: flex; align-items: center; gap: 11px; }
+  #l3-hint b { font-size: 21px; font-weight: 800; letter-spacing: .3em; }
+  #l3-hint small { font-size: 10px; font-weight: 700; letter-spacing: .24em; opacity: .8; transition: opacity .4s; }
+  #l3-hint svg { width: 26px; height: 26px; flex: none; fill: none; stroke: #d8d6d0; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 0 calc(var(--sp) * 10px) rgba(255, 240, 220, .8)); animation: l3turn 2.6s linear infinite; }
+  #l3-hint.going svg { animation-duration: .45s; }
+  #l3-hint.going small { opacity: 0; }
+  #l3-hint.going b { filter: brightness(calc(1 + var(--sp) * .8)) drop-shadow(0 0 calc(var(--sp) * 9px) rgba(255, 244, 228, .75)); }
+  @keyframes l3hintIn { to { opacity: 1; } }
+  @keyframes l3bob { 50% { transform: translateY(-4px); } }
+  @keyframes l3turn { to { transform: rotate(-360deg); } }
+  @media (prefers-reduced-motion: reduce) { #l3-hint, #l3-hint > div, #l3-hint svg { animation: none; opacity: 1; } }
   @media (max-width: 480px) { #l3-links { gap: 16px; } #l3-links a { font-size: 10.5px; letter-spacing: 0.14em; } }
   #l3-grain, #l3-vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   #l3-vig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
