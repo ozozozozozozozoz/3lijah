@@ -108,3 +108,16 @@
     100% { transform: translate(0, 0) rotateY(-14deg) rotateZ(-2deg); filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); } }
   @media (prefers-reduced-motion: reduce) { #l3-home svg { animation: none; } }
   #l3-form .l3-copy { margin-top: 18px; }
+  /* polaroids that turn up uninvited (home page) */
+  .l3-pol { --r: 0deg; position: absolute; z-index: 6; margin: 0; padding: 10px 10px 0; box-sizing: border-box; background: #f4f1ea;
+    box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.4); transform: rotate(var(--r)); cursor: default;
+    animation: l3drop .5s cubic-bezier(.2,1.5,.4,1) both; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .l3-pol .ph { aspect-ratio: 1; overflow: hidden; background: #111; }
+  .l3-pol img { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.05) saturate(.9); }
+  .l3-pol figcaption { color: #111; font-weight: 700; font-size: 14.5px; line-height: 1.22; letter-spacing: -.01em; padding: 11px 26px 16px 2px; min-height: 36px; }
+  .l3-pol i { position: absolute; right: 9px; bottom: 9px; font: 800 14px "Helvetica Neue", Helvetica, Arial, sans-serif; font-style: normal; color: #f2b705; }
+  .l3-pol button { position: absolute; top: -11px; right: -11px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: #111; color: #f4f1ea;
+    font: 700 17px/28px "Helvetica Neue", Helvetica, Arial, sans-serif; padding: 0; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+  .l3-pol.gone { animation: l3gone .4s ease-in forwards; }
+  @keyframes l3drop { from { opacity: 0; transform: translateY(-30px) scale(1.15) rotate(calc(var(--r) * -2)); } }
+  @keyframes l3gone { to { opacity: 0; transform: translateY(40px) scale(.9) rotate(calc(var(--r) * 2)); } }

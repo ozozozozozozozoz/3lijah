@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { LINES } from './l3-lines.js';
 
 const MODE = document.body.dataset.mode || 'three';   // 'three' = home, 'sheet' = join page
 const SHEET = MODE === 'sheet';
@@ -342,7 +343,9 @@ addEventListener('wheel', e => { if (SHEET) return; e.preventDefault(); kick(-(e
 // and springs back with a wobble when you let go. A quick tap brakes it.
 const gl = renderer.domElement;
 let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0, lastT = 0, moved = 0;
-gl.addEventListener('pointerdown', e => {
+// grab from anywh3r3 on th3 stag3 (th3 form sits ov3r th3 tabl3t), but l3t typing, ticking, links and polaroids b3
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('input, button, a, label, .l3-pol, #l3-links')) return;
   dragging = true; moved = 0; downX = lastX = e.clientX; downY = lastY = e.clientY; lastT = performance.now();
   gl.setPointerCapture(e.pointerId); gl.classList.add('grabbing');
   squashVel -= 2.5;                                             // it gives a little under your hand
@@ -492,6 +495,36 @@ if (form) { const redo = () => requestAnimationFrame(drawStamp);
   ['input', 'change'].forEach(e => form.addEventListener(e, redo));
   new MutationObserver(redo).observe(form, { attributes: true, subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'disabled'] });
   document.fonts.ready.then(redo); addEventListener('resize', redo); redo(); }
+// ---- th3 3lijahv3rs3: onc3 you'r3 in, th3 room go3s orang3 and 3v3ry lin3 w3 3v3r said spirals into on3 point b3hind th3 tablet ----
+let vortex = null;
+if (form) {
+  const S = 1024, vc = document.createElement('canvas'); vc.width = vc.height = S; const vg = vc.getContext('2d');
+  const vt = new THREE.CanvasTexture(vc); vt.colorSpace = THREE.SRGBColorSpace;
+  const vm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: vt, toneMapped: false, transparent: true, opacity: 0, depthWrite: false }));
+  vm.position.z = -4; vm.visible = false; scene.add(vm);
+  const R = S * 0.72, bits = [];
+  const fresh = (r = R * (0.75 + Math.random() * 0.25)) => ({ line: LINES[(Math.random() * LINES.length) | 0], a: Math.random() * Math.PI * 2, r });
+  for (let i = 0; i < 46; i++) bits.push(fresh(20 + Math.random() * R));
+  vortex = { mesh: vm, on: false, fade: 0, draw(dt) {
+    vg.fillStyle = '#ff5a1f'; vg.fillRect(0, 0, S, S);
+    vg.textAlign = 'center'; vg.textBaseline = 'middle';
+    for (const b of bits) {
+      b.r -= (b.r * 0.22 + 14) * dt;                                     // falling in, faster as it gets close
+      b.a += (0.5 + 70 / (b.r + 40)) * dt;                                // and whipping round
+      if (b.r < 8) Object.assign(b, fresh());
+      const fs = 5 + b.r * 0.05;
+      vg.save(); vg.translate(S / 2 + Math.cos(b.a) * b.r, S / 2 + Math.sin(b.a) * b.r); vg.rotate(b.a + Math.PI / 2);
+      vg.globalAlpha = Math.min(1, b.r / 90) * Math.min(1, (R * 1.05 - b.r) / 80) * (1 - 0.45 * Math.max(0, Math.sin(b.a)) * Math.min(1, b.r / R) ** 2);   // quiet3r ov3r th3 links
+      vg.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`; vg.fillStyle = '#240a00'; vg.fillText(b.line, 0, 0); vg.restore();
+    }
+    const g = vg.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, 150);  // th3 point it all go3s into
+    g.addColorStop(0, 'rgba(20,5,0,.95)'); g.addColorStop(0.35, 'rgba(60,14,0,.45)'); g.addColorStop(1, 'rgba(255,90,31,0)');
+    vg.fillStyle = g; vg.fillRect(0, 0, S, S);
+    vt.needsUpdate = true; } };
+  new MutationObserver(() => { if (form.classList.contains('done') && !vortex.on) {
+    vortex.on = true; vm.visible = true; document.body.classList.add('warp', 'in'); renderer.setClearColor(0xff5a1f, 1); } })
+    .observe(form, { attributes: true, attributeFilter: ['class'] });
+}
 const P = new THREE.Vector3();
 function printOnSheet() {
   if (!form) return;
@@ -581,6 +614,11 @@ renderer.setAnimationLoop(() => {
     warpT = speed > 19 ? warpT + dt : Math.max(0, warpT - dt * 2);
     if (warpT > 1.1) { warping = true; flash.style.opacity = 1; setTimeout(() => location.href = 'join.html?in', 750); }
   }
+  if (vortex && vortex.on) {                                         // fill th3 vi3w, b3hind 3v3rything
+    vortex.fade = Math.min(1, vortex.fade + dt * 0.8); vortex.mesh.material.opacity = vortex.fade;
+    pivot.scale.setScalar(1 - vortex.fade * 0.2);                     // th3 tablet st3ps back so you s3 th3 hol3
+    const vh = 2 * (camera.position.z + 4) * Math.tan(THREE.MathUtils.degToRad(16)), side = Math.max(vh, vh * camera.aspect) * 1.15;
+    vortex.mesh.scale.set(side, side, 1); vortex.draw(Math.min(dt, 0.05)); }
   printOnSheet();
   grainEl.style.backgroundPosition = `${(Math.random() * 256) | 0}px ${(Math.random() * 256) | 0}px`;
   renderPost();
