@@ -37,6 +37,7 @@
             drop-shadow(0 0 calc(var(--g) * 8px) rgba(255, 248, 236, calc(var(--g) * 0.7)));
   }
   #l3-links a:hover { --g: 0.6; }
+  @media (max-width: 480px) { #l3-links { gap: 18px; } #l3-links a { font-size: 12px; letter-spacing: 0.2em; } }
   #l3-grain, #l3-vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   #l3-vig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
   #l3-grain { opacity: .07; mix-blend-mode: screen; background-size: 256px 256px; }
@@ -46,7 +47,7 @@
 <div id="l3-stage">
   <nav id="l3-links">
     <a href="https://www.instagram.com/3lijah3lijah3lijah/" target="_blank" rel="noopener">Instagram</a>
-    <a id="l3-stream" href="https://drop.cobrand.com/d/3lijah/STEALOURMUSIC" target="_blank" rel="noopener">Str3aming</a>
+    <a id="l3-stream" href="https://fvr.fan/3lijah" target="_blank" rel="noopener">Str3aming</a>
     <a href="mailto:Sean@prolifica.com">Contact</a>
   </nav>
   <div id="l3-vig"></div><div id="l3-grain"></div>
@@ -375,7 +376,7 @@ function renderPost() {
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.position.z = w < h ? 9 * Math.min(1.6, h / w * 0.75) : 9;
+  camera.position.z = (w < h ? 9 * Math.min(1.6, h / w * 0.75) : 9) * 1.22;   // 3 sits about a fifth smaller
   camera.updateProjectionMatrix();
   const pr = renderer.getPixelRatio();
   rtScene.setSize(w * pr, h * pr);
