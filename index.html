@@ -39,7 +39,7 @@
   #l3-links a:hover { --g: 0.6; }
   #l3-grain, #l3-vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   #l3-vig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
-  #l3-grain { opacity: .07; mix-blend-mode: screen; background-size: 256px 256px; }
+  #l3-grain { opacity: .16; mix-blend-mode: overlay; background-size: 384px 384px; image-rendering: auto; }
 </style>
 </head>
 <body>
@@ -90,56 +90,58 @@ const pivot = new THREE.Group(); scene.add(pivot);
 const bounce = new THREE.Group(); pivot.add(bounce);
 const spinner = new THREE.Group(); bounce.add(spinner);
 
-// ---- crinkled tin foil: a tiling normal map of flat facets and creases (two scales of crumple) ----
-function foilMaps(size = 1024) {
-  const nx = new Float32Array(size * size), ny = new Float32Array(size * size), ro = new Float32Array(size * size).fill(0.5);
-  function layer(grid, tilt, crease, gloss = 0) {
-    const cell = size / grid, seeds = [];
-    for (let gy = 0; gy < grid; gy++) for (let gx = 0; gx < grid; gx++) {
-      const a = Math.random() * Math.PI * 2, r = tilt * (0.3 + Math.random() * 0.7);
-      seeds.push({ x: (gx + Math.random()) * cell, y: (gy + Math.random()) * cell, tx: Math.cos(a) * r, ty: Math.sin(a) * r, g: Math.random() });
-    }
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
-      let d1 = 1e9, d2 = 1e9, best = null, second = null;
-      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const cx = (gx + ox + grid) % grid, cy = (gy + oy + grid) % grid, s = seeds[cy * grid + cx];
-        const sx = s.x + (gx + ox - cx) * cell, sy = s.y + (gy + oy - cy) * cell;     // wrap so it tiles
-        const d = (x - sx) ** 2 + (y - sy) ** 2;
-        if (d < d1) { d2 = d1; second = best; d1 = d; best = s; } else if (d < d2) { d2 = d; second = s; }
-      }
-      const edge = Math.sqrt(d2) - Math.sqrt(d1);                 // distance to the fold between facets
-      const k = Math.exp(-edge / (cell * 0.05)) * crease;           // sharp crease where facets meet
-      const i = y * size + x;
-      nx[i] += best.tx + (second.tx - best.tx) * k * 0.5 + (Math.random() - 0.5) * 0.02;
-      ny[i] += best.ty + (second.ty - best.ty) * k * 0.5 + (Math.random() - 0.5) * 0.02;
-      if (gloss) ro[i] += (best.g - 0.5) * gloss + k * 0.25;      // each facet its own sheen, creases duller
-    }
-  }
-  layer(60, 0.035, 0.5, 0.25);   // fine grain only: the folds are real geometry now
-  layer(150, 0.02, 0.3);
+// ---- handled metal: hairline scratches in a few directions + a few deeper cuts ----
+// Drawn as a height map, turned into a normal map (grooves catch light) and a gloss map (grooves duller).
+function scratchMaps(size = 2048) {
   const c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d'), img = g.createImageData(size, size), d = img.data;
-  for (let i = 0; i < size * size; i++) {
-    let x = nx[i], y = ny[i], z = 1; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
-    d[i*4] = (x * 0.5 + 0.5) * 255; d[i*4+1] = (y * 0.5 + 0.5) * 255; d[i*4+2] = (z * 0.5 + 0.5) * 255; d[i*4+3] = 255;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, size, size);
+  const families = [0.3, 1.9, 2.6, 0.95].map(a => a + Math.random() * 0.2);   // scuffs run in a few directions
+  const line = (x, y, ang, len, w, a, bend) => {
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    const mx = (x + x2) / 2 + Math.cos(ang + 1.57) * bend, my = (y + y2) / 2 + Math.sin(ang + 1.57) * bend;
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {        // wrap so the tile repeats
+      g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(mx + ox, my + oy, x2 + ox, y2 + oy);
+      g.lineWidth = w; g.strokeStyle = `rgba(20,20,20,${a})`; g.stroke();
+    }
+  };
+  g.lineCap = 'round';
+  for (let i = 0; i < 520; i++) {                                                 // hairlines
+    const f = families[(Math.random() * families.length) | 0] + (Math.random() - 0.5) * 0.25;
+    line(Math.random() * size, Math.random() * size, f, 30 + Math.random() ** 2 * 520, 0.5 + Math.random() * 1.1, 0.12 + Math.random() * 0.35, (Math.random() - 0.5) * 18);
   }
-  g.putImageData(img, 0, 0);
-  const c2 = document.createElement('canvas'); c2.width = c2.height = size;
-  const g2 = c2.getContext('2d'), img2 = g2.createImageData(size, size), d2 = img2.data;
-  for (let i = 0; i < size * size; i++) {
-    const v = Math.max(0, Math.min(255, (0.35 + ro[i] * 0.9 + (Math.random() - 0.5) * 0.08) * 255));
-    d2[i*4] = d2[i*4+1] = d2[i*4+2] = v; d2[i*4+3] = 255;
+  for (let i = 0; i < 26; i++) {                                                  // cuts
+    line(Math.random() * size, Math.random() * size, Math.random() * Math.PI, 80 + Math.random() * 420, 1.8 + Math.random() * 2.2, 0.6 + Math.random() * 0.3, (Math.random() - 0.5) * 60);
   }
-  g2.putImageData(img2, 0, 0);
+  const H = g.getImageData(0, 0, size, size).data;
+  // soft smudges (fingers, oxidised patches) for the gloss map
+  const sm = document.createElement('canvas'); sm.width = sm.height = 32; const sg = sm.getContext('2d'), si = sg.createImageData(32, 32);
+  for (let i = 0; i < si.data.length; i += 4) { si.data[i] = si.data[i+1] = si.data[i+2] = Math.random() * 255; si.data[i+3] = 255; }
+  sg.putImageData(si, 0, 0);
+  const smc = document.createElement('canvas'); smc.width = smc.height = size; const smg = smc.getContext('2d');
+  smg.imageSmoothingEnabled = true; smg.drawImage(sm, 0, 0, size, size); const S = smg.getImageData(0, 0, size, size).data;
+
+  const nC = document.createElement('canvas'), rC = document.createElement('canvas'); nC.width = nC.height = rC.width = rC.height = size;
+  const nI = nC.getContext('2d').createImageData(size, size), rI = rC.getContext('2d').createImageData(size, size);
+  const h = (x, y) => H[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (h(x + 1, y) - h(x - 1, y)) * 2.2, dy = (h(x, y + 1) - h(x, y - 1)) * 2.2;
+    let nx = -dx, ny = dy, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const i = (y * size + x) * 4;
+    nI.data[i] = (nx * 0.5 + 0.5) * 255; nI.data[i+1] = (ny * 0.5 + 0.5) * 255; nI.data[i+2] = (nz * 0.5 + 0.5) * 255; nI.data[i+3] = 255;
+    const groove = 1 - h(x, y) / 0.502;                                            // 0 on clean metal, up to 1 in a cut
+    const r = 0.62 + (S[i] / 255 - 0.5) * 0.35 + Math.max(0, groove) * 0.9;
+    rI.data[i] = rI.data[i+1] = rI.data[i+2] = Math.max(0, Math.min(255, r * 255)); rI.data[i+3] = 255;
+  }
+  nC.getContext('2d').putImageData(nI, 0, 0); rC.getContext('2d').putImageData(rI, 0, 0);
   const tex = cv => { const t = new THREE.CanvasTexture(cv);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 0.45); t.anisotropy = 8; return t; };
-  return { normal: tex(c), rough: tex(c2) };
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.3, 0.3); t.anisotropy = 16; return t; };
+  return { normal: tex(nC), rough: tex(rC) };
 }
-const foil = foilMaps();
+const foil = scratchMaps();
 const mat = new THREE.MeshPhysicalMaterial({
-  color: 0xd8d5ce, metalness: 1, roughness: 0.22, roughnessMap: foil.rough,
-  normalMap: foil.normal, normalScale: new THREE.Vector2(0.35, 0.35),
+  color: 0xd8d5ce, metalness: 1, roughness: 0.3, roughnessMap: foil.rough,
+  normalMap: foil.normal, normalScale: new THREE.Vector2(0.5, 0.5),
   side: THREE.DoubleSide
 });
 
@@ -195,8 +197,8 @@ function vnoise3(x, y, z) {
 { const P = geo.attributes.position;
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-    const dx = vnoise3(x * 7.3 + y * 5.6, y * 7.3 - x * 5.6, z * 9 + x * 3.1) * 0.045 + vnoise3(x * 23 + 4 + z * 9, y * 23 - z * 11, z * 23 + y * 7) * 0.012;
-    const dy = vnoise3(x * 6.1 - y * 6.6 + 31, y * 6.1 + x * 6.6, z * 9 + 7 - y * 2.7) * 0.045 + vnoise3(x * 23 - z * 8, y * 23 + 9 + z * 13, z * 23 - x * 5) * 0.012;
+    const dx = vnoise3(x * 7.3 + y * 5.6, y * 7.3 - x * 5.6, z * 9 + x * 3.1) * 0.045;
+    const dy = vnoise3(x * 6.1 - y * 6.6 + 31, y * 6.1 + x * 6.6, z * 9 + 7 - y * 2.7) * 0.045;
     P.setXY(i, x + dx, y + dy);
   } }
 geo = new TessellateModifier(0.032, 12).modify(geo);           // fine mesh so the faces can actually crumple
@@ -208,12 +210,11 @@ geo = new TessellateModifier(0.032, 12).modify(geo);           // fine mesh so t
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), zl = z * 2.5;
     const dz = (ridge(x * 2.6, y * 2.6, zl, 0) - 0.25) * 0.07
-             + (ridge(x * 6.1 + 3, y * 6.1, zl, 1) - 0.25) * 0.032
-             + (ridge(x * 13 + 7, y * 13, zl, 2) - 0.25) * 0.012;
+             + (ridge(x * 6.1 + 3, y * 6.1, zl, 1) - 0.25) * 0.03;
     P.setZ(i, z + dz);
   } }
 geo.deleteAttribute('normal');
-geo = toCreasedNormals(geo, 0.42);                               // folds stay sharp, facets stay flat-ish
+geo = toCreasedNormals(geo, Math.PI / 3.3);                      // warps shade smooth; only the block's real edges stay sharp
 // Wrap the foil evenly onto every side (box projection per triangle) so nothing gets smeared into stripes
 { const P = geo.attributes.position.array, uv = new Float32Array(P.length / 3 * 2);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
@@ -308,19 +309,71 @@ function release() {
 addEventListener('pointerup', release); addEventListener('pointercancel', release);
 addEventListener('keydown', e => { if (['ArrowDown','ArrowRight',' '].includes(e.key)) kick(3); if (['ArrowUp','ArrowLeft'].includes(e.key)) kick(-3); });
 
+// ---- halation: render, pull the brightest highlights, blur them wide, add back warm ----
+const rtOpts = { type: THREE.HalfFloatType };
+const rtScene = new THREE.WebGLRenderTarget(1, 1, { ...rtOpts, samples: 4 });
+const rtA = new THREE.WebGLRenderTarget(1, 1, rtOpts), rtB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); postScene.add(quad);
+const V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const brightMat = new THREE.ShaderMaterial({ vertexShader: V, toneMapped: false,
+  uniforms: { tDiffuse: { value: null }, uThresh: { value: 2.2 } },
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uThresh; varying vec2 vUv;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = max(c.r, max(c.g, c.b));
+      gl_FragColor = vec4(c * smoothstep(uThresh, uThresh + 3.0, l), 1.0); }` });
+const blurMat = new THREE.ShaderMaterial({ vertexShader: V, toneMapped: false,
+  uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } },
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uDir; varying vec2 vUv;
+    void main(){ vec3 s = texture2D(tDiffuse, vUv).rgb * 0.2270;
+      s += (texture2D(tDiffuse, vUv + uDir * 1.385).rgb + texture2D(tDiffuse, vUv - uDir * 1.385).rgb) * 0.3162;
+      s += (texture2D(tDiffuse, vUv + uDir * 3.231).rgb + texture2D(tDiffuse, vUv - uDir * 3.231).rgb) * 0.0703;
+      gl_FragColor = vec4(s, 1.0); }` });
+const finalMat = new THREE.ShaderMaterial({ vertexShader: V,
+  uniforms: { tScene: { value: rtScene.texture }, tGlow: { value: rtA.texture }, uAmt: { value: 0.2 } },
+  fragmentShader: `uniform sampler2D tScene; uniform sampler2D tGlow; uniform float uAmt; varying vec2 vUv;
+    void main(){ vec3 glow = texture2D(tGlow, vUv).rgb; float gl = max(glow.r, max(glow.g, glow.b));
+      vec3 c = texture2D(tScene, vUv).rgb + vec3(1.0, 0.28, 0.1) * gl * uAmt + glow * 0.06;
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(postScene, postCam); }
+function renderPost() {
+  renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
+  brightMat.uniforms.tDiffuse.value = rtScene.texture; pass(brightMat, rtA);
+  for (const r of [1, 2, 4]) {
+    blurMat.uniforms.tDiffuse.value = rtA.texture; blurMat.uniforms.uDir.value.set(r / rtA.width, 0); pass(blurMat, rtB);
+    blurMat.uniforms.tDiffuse.value = rtB.texture; blurMat.uniforms.uDir.value.set(0, r / rtA.height); pass(blurMat, rtA);
+  }
+  pass(finalMat, null);
+}
+
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.position.z = w < h ? 9 * Math.min(1.6, h / w * 0.75) : 9;
   camera.updateProjectionMatrix();
+  const pr = renderer.getPixelRatio();
+  rtScene.setSize(w * pr, h * pr);
+  rtA.setSize(Math.ceil(w * pr / 4), Math.ceil(h * pr / 4)); rtB.setSize(Math.ceil(w * pr / 4), Math.ceil(h * pr / 4));
 }
 addEventListener('resize', resize); resize();
 
-// film grain: one noise tile, jumped about every frame
+// 16mm grain: clumpy (two sizes of grain, softened), a new frame 24 times a second
 const grainEl = document.getElementById('l3-grain');
-{ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256);
-  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i+1] = im.data[i+2] = v; im.data[i+3] = 255; }
-  g.putImageData(im, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
+const grainFrames = Array.from({ length: 8 }, () => {
+  const N = 192, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const coarse = document.createElement('canvas'); coarse.width = coarse.height = N / 2;
+  const cg = coarse.getContext('2d'), ci = cg.createImageData(N / 2, N / 2);
+  for (let i = 0; i < ci.data.length; i += 4) { const v = 128 + (Math.random() + Math.random() - 1) * 120; ci.data[i] = ci.data[i+1] = ci.data[i+2] = v; ci.data[i+3] = 255; }
+  cg.putImageData(ci, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(coarse, 0, 0, N, N);                 // soft clumps
+  const im = g.getImageData(0, 0, N, N);
+  for (let i = 0; i < im.data.length; i += 4) { const v = im.data[i] * 0.7 + Math.random() * 255 * 0.3; im.data[i] = im.data[i+1] = im.data[i+2] = v; }
+  g.putImageData(im, 0, 0);
+  return `url(${c.toDataURL()})`;
+});
+let grainT = 0, grainI = 0;
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -370,8 +423,11 @@ renderer.setAnimationLoop(() => {
   const sheen = 50 + 55 * Math.sin(angle);
   links.forEach((a, k) => { a.style.setProperty('--p', (sheen + k * 18).toFixed(1)); a.style.setProperty('--g', (haloAmt * 0.7).toFixed(3)); });
 
-  grainEl.style.backgroundPosition = `${(Math.random() * 256) | 0}px ${(Math.random() * 256) | 0}px`;
-  renderer.render(scene, camera);
+  grainT += dt;
+  if (grainT > 1 / 24) { grainT = 0; grainI = (grainI + 1) % grainFrames.length;
+    grainEl.style.backgroundImage = grainFrames[grainI];
+    grainEl.style.backgroundPosition = `${(Math.random() * 384) | 0}px ${(Math.random() * 384) | 0}px`; }
+  renderPost();
 });
 </script>
 </body>
