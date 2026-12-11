@@ -258,6 +258,62 @@ const halo = new THREE.Mesh(new THREE.PlaneGeometry(H_OUT * 2.16, H_OUT * 2.16),
 halo.visible = false;
 scene.add(halo);                                 // faces you: an O drawn round the 3, never through it
 
+// ---- JOIN TH3 3LIJAHV3RS3: a little foil plate floating under the 3; the real link sits invisibly on top of it ----
+let plate = null;
+const joinA = document.getElementById('l3-join');
+if (joinA && !SHEET) {
+  const PW = 3.2, PH = 0.66, r = 0.12;
+  const sh = new THREE.Shape(), x0 = -PW / 2, y0 = -PH / 2;
+  sh.moveTo(x0 + r, y0); sh.lineTo(-x0 - r, y0); sh.quadraticCurveTo(-x0, y0, -x0, y0 + r); sh.lineTo(-x0, -y0 - r);
+  sh.quadraticCurveTo(-x0, -y0, -x0 - r, -y0); sh.lineTo(x0 + r, -y0); sh.quadraticCurveTo(x0, -y0, x0, -y0 - r);
+  sh.lineTo(x0, y0 + r); sh.quadraticCurveTo(x0, y0, x0 + r, y0);
+  let pg = new THREE.ExtrudeGeometry(sh, { depth: 0.07, steps: 1, bevelEnabled: false, curveSegments: 6 }); pg.center();
+  pg = new TessellateModifier(0.05, 10).modify(pg);
+  { const P = pg.attributes.position;                        // crumpled like the 3, just gentler
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      P.setZ(i, z + Math.abs(vnoise3(x * 3.1, y * 3.1, 0.4)) * 0.05 + Math.abs(vnoise3(x * 8 + 5, y * 8, 1.3)) * 0.018); } }
+  pg.deleteAttribute('normal'); pg = toCreasedNormals(pg, 0.5);
+  // the words pressed into it: a height map (dark = pushed in) and an ink map
+  const CW2 = 1024, CH2 = Math.round(CW2 * PH / PW), cb = document.createElement('canvas'), ci = document.createElement('canvas');
+  cb.width = ci.width = CW2; cb.height = ci.height = CH2;
+  const b = cb.getContext('2d'), k = ci.getContext('2d');
+  const word = 'JOIN TH3 3LIJAHV3RS3'; let fs = CH2 * 0.34;
+  let font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  { const m = cb.getContext('2d'); m.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const tw = m.measureText(word).width + fs * 0.14 * (word.length - 1); fs *= Math.min(1, CW2 * 0.8 / tw); }
+  const write = (g, col, blur) => { g.save(); g.filter = blur ? `blur(${blur}px)` : 'none'; g.font = `800 ${fs}px "Helvetica Neue", Helvetica, Arial, sans-serif`; g.fillStyle = col;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = `${fs * 0.14}px`;
+    g.fillText(word, CW2 / 2 + fs * 0.07, CH2 / 2 + fs * 0.04); g.restore(); };
+  b.fillStyle = '#bbb'; b.fillRect(0, 0, CW2, CH2);
+  b.strokeStyle = '#999'; b.lineWidth = 6; b.filter = 'blur(3px)'; b.strokeRect(22, 22, CW2 - 44, CH2 - 44); b.filter = 'none';   // a stamped rim
+  write(b, '#333', 3.5);
+  k.fillStyle = '#fff'; k.fillRect(0, 0, CW2, CH2); write(k, '#1e1d1b', 0.8);
+  const tx = (c, cs) => { const t = new THREE.CanvasTexture(c); if (cs) t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(1 / PW, 1 / PH); t.offset.set(0.5, 0.5); t.anisotropy = 8; return t; };
+  const pm = new THREE.MeshPhysicalMaterial({ color: 0xd8d5ce, metalness: 1, roughness: 0.3, map: tx(ci, true), bumpMap: tx(cb), bumpScale: 2.2,
+    roughnessMap: foil.rough, emissive: 0xffe2c4, emissiveIntensity: 0 });
+  plate = new THREE.Mesh(pg, pm); scene.add(plate);
+  plate.userData = { y: 0, s: 1, hover: 0, press: 0, pv: 0 };
+  joinA.addEventListener('pointerenter', () => plate.userData.hover = 1);
+  joinA.addEventListener('pointerleave', () => plate.userData.hover = 0);
+  joinA.addEventListener('pointerdown', () => plate.userData.pv -= 6);
+}
+function placePlate() {                                     // in the 3's own space, so it shrinks and moves with it
+  if (!plate) return;
+  const h = stage.clientHeight, half = camera.position.z * Math.tan(THREE.MathUtils.degToRad(16)), kpx = 2 * half / h;
+  const nav = document.getElementById('l3-links').getBoundingClientRect(), st = stage.getBoundingClientRect();
+  const linksTop = (h / 2 - (nav.top - st.top)) * kpx;      // world y of the top of the links
+  const haloBottom = 0.62 - H_OUT, threeBottom = 0.62 - 1.35;   // world y under the halo / under the 3 itself
+  // under the halo when there's room; on short screens tuck it up under the 3 instead
+  const top = THREE.MathUtils.lerp(threeBottom, haloBottom, THREE.MathUtils.smoothstep(haloBottom - linksTop, 0.6, 1.4));
+  const gap = top - linksTop;
+  const s = Math.max(0.3, Math.min(1.15, gap * 0.6 / 0.66)); // as big as the gap allows, scaling with the 3
+  plate.userData.s = s; plate.userData.y = (top + linksTop) / 2;
+  const pw = 3.2 * s / kpx, ph = 0.66 * s / kpx;           // the invisible link sits exactly over it
+  joinA.style.width = pw + 'px'; joinA.style.height = ph + 'px';
+  joinA.style.top = (h / 2 - plate.userData.y / kpx - ph / 2) + 'px';
+}
+
 // ---- physics ----
 const IDLE = SHEET ? 0 : 0.6, FRICTION = 0.6, MAX = 26;
 const SCROLL_GAIN = 0.0055, DRAG_GAIN = 0.7;
@@ -361,7 +417,7 @@ function resize() {
   rtScene.setSize(w * pr, h * pr);
   rtA.setSize(Math.ceil(w * pr / 4), Math.ceil(h * pr / 4)); rtB.setSize(Math.ceil(w * pr / 4), Math.ceil(h * pr / 4));
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { resize(); placePlate(); }); resize(); placePlate();
 
 // film grain: one noise tile, jumped about every frame
 const grainEl = document.getElementById('l3-grain');
@@ -489,6 +545,14 @@ renderer.setAnimationLoop(() => {
   bounce.rotation.x = THREE.MathUtils.clamp(tilt * 0.2 - pull.y * 0.3, -0.7, 0.7);
   bounce.scale.set(1 - squash * 0.05, 1 + squash * 0.08, 1 - squash * 0.05);
 
+  if (plate) { const u = plate.userData;                    // floats on its own breath; leans as the 3 spins; dips when pressed
+    u.pv += (-u.press * 90 - u.pv * 9) * dt; u.press += u.pv * dt;
+    plate.position.set(Math.sin(t * 0.21 + 1) * 0.03 * u.s, u.y + (Math.sin(t * 0.7) * 0.035 + Math.sin(t * 0.43 + 2) * 0.02) * u.s, u.press * 0.08);
+    plate.rotation.x = Math.sin(t * 0.37) * 0.09 + u.press * 0.05 + u.hover * 0.12 * Math.sin(t * 2.1);
+    plate.rotation.y = Math.sin(t * 0.29 + 1.1) * 0.16 + THREE.MathUtils.clamp(omega * 0.012, -0.35, 0.35);
+    plate.rotation.z = Math.sin(t * 0.33 + 0.4) * 0.02;
+    plate.scale.setScalar(u.s * (1 + u.hover * 0.04));
+    plate.material.emissiveIntensity = haloAmt * 0.22 + u.hover * 0.05; }
   // links: sheen follows the 3's turn, glow follows the halo
   const sheen = 50 + 55 * Math.sin(angle);
   links.forEach((a, k) => { a.style.setProperty('--p', (sheen + k * 18).toFixed(1)); a.style.setProperty('--g', (haloAmt * 0.7).toFixed(3)); });
